@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>九九フラッシュカード</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card-front: #ffffff;
+      --card-back: #fffdf5;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --ok: #16a34a;
+      --retry: #ea580c;
+      --dot: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* 上部：段選択と進捗 */
+    .header {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-btn {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* 中央：カード領域 */
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-perspective: 1200px;
+      perspective: 1200px;
+      padding: 8px 0;
+    }
+
+    .card-scene {
+      width: 100%;
+      height: 100%;
+      max-height: 440px;
+      position: relative;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      -webkit-transform-style: preserve-3d;
+      transform-style: preserve-3d;
+      -webkit-transition: -webkit-transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card.is-flipped {
+      -webkit-transform: rotateY(180deg);
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border: 2px solid #e2e8f0;
+    }
+
+    .face-front {
+      background: var(--card-front);
+      -webkit-transform: rotateY(0deg) translateZ(1px);
+      transform: rotateY(0deg) translateZ(1px);
+    }
+
+    .face-back {
+      background: var(--card-back);
+      -webkit-transform: rotateY(180deg) translateZ(1px);
+      transform: rotateY(180deg) translateZ(1px);
+      border-color: #fde68a;
+    }
+
+    .badge {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: #ffedd5;
+      color: var(--retry);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .badge.show {
+      display: inline-block;
+    }
+
+    .question {
+      font-size: clamp(64px, 14vw, 112px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      user-select: none;
+    }
+
+    .hint {
+      margin-top: 16px;
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    .answer-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .answer-expr {
+      font-size: clamp(24px, 5vw, 34px);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .answer-num {
+      font-size: clamp(56px, 12vw, 96px);
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1;
+    }
+
+    .dot-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 260px;
+      flex: 0 1 auto;
+    }
+
+    .dot-wrap svg {
+      width: 100%;
+      height: auto;
+      max-height: 180px;
+      display: block;
+    }
+
+    .dot-caption {
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* 下部：操作ボタン */
+    .controls {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 16px;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-retry {
+      background: var(--retry);
+    }
+
+    .btn-ok {
+      background: var(--ok);
+    }
+
+    .btn-flip {
+      grid-column: 1 / -1;
+      background: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="stats">
+        <span id="progressText">のこり: 81枚</span>
+        <span id="doneText">できた: 0</span>
+      </div>
+      <div class="filters" id="filters"></div>
+    </div>
+
+    <div class="stage">
+      <div class="card-scene" id="cardScene">
+        <div class="card" id="card">
+          <div class="face face-front">
+            <span class="badge" id="retryBadge">もう一回</span>
+            <div class="question" id="questionText">2 × 3</div>
+            <div class="hint">タップで こたえ</div>
+          </div>
+          <div class="face face-back">
+            <div class="answer-row">
+              <span class="answer-expr" id="answerExpr">2 × 3 =</span>
+              <span class="answer-num" id="answerNum">6</span>
+            </div>
+            <div class="dot-wrap" id="dotWrap"></div>
+            <div class="dot-caption" id="dotCaption">2こずつ が 3ぎょう</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" id="controlsFront">
+      <button class="btn btn-flip" id="flipBtn">こたえを みる</button>
+    </div>
+    <div class="controls" id="controlsBack" style="display: none;">
+      <button class="btn btn-retry" id="retryBtn">もう一回</button>
+      <button class="btn btn-ok" id="okBtn">できた！</button>
+    </div>
+  </div>
+
+  <script>
+    const allCards = [];
+    for (let a = 1; a <= 9; a++) {
+      for (let b = 1; b <= 9; b++) {
+        allCards.push({ id: `${a}x${b}`, a, b, answer: a * b, dan: a, retried: false });
+      }
+    }
+
+    let selectedDan = 0; // 0 = すべて
+    let queue = [];
+    let currentCard = null;
+    let doneCount = 0;
+    let isFlipped = false;
+
+    const cardEl = document.getElementById('card');
+    const cardScene = document.getElementById('cardScene');
+    const questionText = document.getElementById('questionText');
+    const answerExpr = document.getElementById('answerExpr');
+    const answerNum = document.getElementById('answerNum');
+    const dotWrap = document.getElementById('dotWrap');
+    const dotCaption = document.getElementById('dotCaption');
+    const retryBadge = document.getElementById('retryBadge');
+    const progressText = document.getElementById('progressText');
+    const doneText = document.getElementById('doneText');
+    const controlsFront = document.getElementById('controlsFront');
+    const controlsBack = document.getElementById('controlsBack');
+    const filtersEl = document.getElementById('filters');
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildFilters() {
+      const items = [{ label: 'ぜんぶ', value: 0 }];
+      for (let d = 1; d <= 9; d++) items.push({ label: `${d}のだん`, value: d });
+
+      filtersEl.innerHTML = '';
+      items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'filter-btn' + (selectedDan === item.value ? ' active' : '');
+        btn.textContent = item.label;
+        btn.addEventListener('click', () => {
+          selectedDan = item.value;
+          buildFilters();
+          resetDeck();
+        });
+        filtersEl.appendChild(btn);
+      });
+    }
+
+    function resetDeck() {
+      const source = selectedDan === 0
+        ? allCards
+        : allCards.filter(c => c.dan === selectedDan);
+      queue = shuffle(source.map(c => ({ ...c, retried: false })));
+      doneCount = 0;
+      nextCard();
+    }
+
+    function renderDots(a, b) {
+      const cols = b;
+      const rows = a;
+      const size = 20;
+      const gap = 8;
+      const pad = 10;
+      const w = cols * size + (cols - 1) * gap + pad * 2;
+      const h = rows * size + (rows - 1) * gap + pad * 2;
+
+      let circles = '';
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = pad + c * (size + gap) + size / 2;
+          const cy = pad + r * (size + gap) + size / 2;
+          circles += `<circle cx="${cx}" cy="${cy}" r="${size / 2}" fill="#3b82f6" />`;
+        }
+      }
+      dotWrap.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${circles}</svg>`;
+      dotCaption.textContent = `${b}こずつ が ${a}ぎょう`;
+    }
+
+    function setFlipped(state) {
+      isFlipped = state;
+      cardEl.classList.toggle('is-flipped', state);
+      controlsFront.style.display = state ? 'none' : 'grid';
+      controlsBack.style.display = state ? 'grid' : 'none';
+    }
+
+    function updateStats() {
+      const remaining = queue.length + (currentCard ? 1 : 0);
+      progressText.textContent = `のこり: ${remaining}まい`;
+      doneText.textContent = `できた: ${doneCount}`;
+    }
+
+    function nextCard() {
+      setFlipped(false);
+      if (queue.length === 0) {
+        currentCard = null;
+        questionText.textContent = 'クリア！';
+        answerExpr.textContent = '';
+        answerNum.textContent = '🎉';
+        dotWrap.innerHTML = '';
+        dotCaption.textContent = 'だんを えらぶと もういちど できます';
+        retryBadge.classList.remove('show');
+        controlsFront.style.display = 'none';
+        controlsBack.style.display = 'none';
+        updateStats();
+        return;
+      }
+
+      currentCard = queue.shift();
+      questionText.textContent = `${currentCard.a} × ${currentCard.b}`;
+      answerExpr.textContent = `${currentCard.a} × ${currentCard.b} =`;
+      answerNum.textContent = currentCard.answer;
+      retryBadge.classList.toggle('show', currentCard.retried);
+      renderDots(currentCard.a, currentCard.b);
+      updateStats();
+    }
+
+    function flipCard() {
+      if (!currentCard) return;
+      setFlipped(!isFlipped);
+    }
+
+    cardScene.addEventListener('click', flipCard);
+    document.getElementById('flipBtn').addEventListener('click', flipCard);
+
+    document.getElementById('okBtn').addEventListener('click', () => {
+      if (!currentCard) return;
+      doneCount++;
+      nextCard();
+    });
+
+    document.getElementById('retryBtn').addEventListener('click', () => {
+      if (!currentCard) return;
+      currentCard.retried = true;
+      // キューの2〜4枚目あたりに再投入
+      const insertAt = Math.min(queue.length, 2 + Math.floor(Math.random() * 2));
+      queue.splice(insertAt, 0, currentCard);
+      nextCard();
+    });
+
+    buildFilters();
+    resetDeck();
+  </script>
+</body>
+</html>
