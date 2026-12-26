@@ -2,583 +2,253 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>九九フラッシュカード（全問TA対応）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>九九TA（動作確認版）</title>
   <style>
-    :root {
-      --bg: #f4f7fb;
-      --card-front: #ffffff;
-      --card-back: #fffdf5;
-      --text: #1e293b;
-      --muted: #64748b;
-      --primary: #2563eb;
-      --ok: #16a34a;
-      --retry: #ea580c;
-      --panel: #ffffff;
-      --border: #cbd5e1;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
       margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      background: #f4f7fb;
+      color: #1e293b;
     }
-
-    .app {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      max-width: 760px;
-      margin: 0 auto;
-      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-      gap: 8px;
-    }
-
-    .topbar {
-      flex-shrink: 0;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 8px 12px;
-    }
-
-    .modes, .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-
-    .chip {
-      border: 1px solid var(--border);
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      border: 1px solid #cbd5e1;
       background: #fff;
-      color: var(--text);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .chip.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
-
-    .hud {
-      flex-shrink: 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      color: #1e293b;
+      border-radius: 12px;
+      padding: 10px 14px;
       font-size: 15px;
       font-weight: 700;
-      color: var(--muted);
-      padding: 0 4px;
-    }
-
-    .timer {
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-    }
-
-    .stage {
-      flex: 1 1 auto;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .stage.hidden {
-      display: none;
-    }
-
-    .card-scene {
-      width: 100%;
-      height: clamp(250px, 46dvh, 430px);
-      position: relative;
       cursor: pointer;
       touch-action: manipulation;
-      -webkit-perspective: 1200px;
-      perspective: 1200px;
     }
-
+    button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .hud { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
     .card {
-      width: 100%;
-      height: 100%;
-      position: relative;
-      -webkit-transform-style: preserve-3d;
-      transform-style: preserve-3d;
-      -webkit-transition: -webkit-transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .card.is-flipped {
-      -webkit-transform: rotateY(180deg);
-      transform: rotateY(180deg);
-    }
-
-    .face {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border-radius: 24px;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      border-radius: 20px;
+      min-height: 240px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 18px;
-      border: 2px solid #e2e8f0;
-      -webkit-backface-visibility: hidden;
-      backface-visibility: hidden;
-    }
-
-    .face-front {
-      background: var(--card-front);
-      -webkit-transform: rotateY(0deg);
-      transform: rotateY(0deg);
-      z-index: 2;
-      pointer-events: auto;
-    }
-
-    .face-back {
-      background: var(--card-back);
-      border-color: #fde68a;
-      -webkit-transform: rotateY(180deg);
-      transform: rotateY(180deg);
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .card.is-flipped .face-front {
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .card.is-flipped .face-back {
-      z-index: 2;
-      pointer-events: auto;
-    }
-
-    .question {
-      font-size: clamp(60px, 13vw, 108px);
-      font-weight: 800;
-      letter-spacing: 0.04em;
+      padding: 24px;
+      cursor: pointer;
       user-select: none;
     }
-
-    .hint {
-      margin-top: 10px;
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .answer-row {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    .answer-expr {
-      font-size: clamp(22px, 4.2vw, 32px);
-      color: var(--muted);
-      font-weight: 700;
-    }
-
-    .answer-num {
-      font-size: clamp(50px, 10vw, 86px);
-      font-weight: 800;
-      color: var(--primary);
-      line-height: 1;
-    }
-
-    .dot-wrap {
-      width: 100%;
-      max-width: 240px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .dot-wrap svg {
-      max-width: 100%;
-      max-height: 145px;
-      width: auto;
-      height: auto;
-      display: block;
-    }
-
-    .dot-caption {
-      margin-top: 6px;
-      font-size: 13px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .controls {
-      flex-shrink: 0;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .controls.hidden {
-      display: none;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 16px;
-      padding: 15px;
-      font-size: 17px;
-      font-weight: 700;
-      color: #fff;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .btn-flip { grid-column: 1 / -1; background: var(--primary); }
-    .btn-retry { background: var(--retry); }
-    .btn-ok { background: var(--ok); }
-
-    .result-panel {
-      display: none;
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 16px;
-      gap: 12px;
-    }
-
-    .result-panel.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .result-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-
-    .kpi {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 10px;
-      text-align: center;
-    }
-
-    .kpi-label { font-size: 12px; color: var(--muted); }
-    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
-
-    .log-list {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 14px;
-    }
-
-    .history-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    .history-table th, .history-table td {
-      border-bottom: 1px solid #e2e8f0;
-      padding: 6px 4px;
-      text-align: left;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .sub-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .btn-sub {
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
+    .q { font-size: 64px; font-weight: 800; }
+    .a { font-size: 44px; font-weight: 800; color: #2563eb; margin-top: 12px; display: none; }
+    .card.show-ans .a { display: block; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ok { background: #16a34a; color: #fff; border: none; padding: 16px; }
+    .retry { background: #ea580c; color: #fff; border: none; padding: 16px; }
+    .full { grid-column: 1 / -1; background: #2563eb; color: #fff; border: none; padding: 16px; }
+    .log { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 14px; display: none; }
+    .log.show { display: block; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="topbar">
-      <div class="modes" id="modeButtons">
-        <button type="button" class="chip active" data-mode="normal">通常</button>
-        <button type="button" class="chip" data-mode="ta10">10問TA</button>
-        <button type="button" class="chip" data-mode="ta20">20問TA</button>
-        <button type="button" class="chip" data-mode="taAll">全問TA</button>
-      </div>
-      <div class="filters" id="filters"></div>
+  <div class="wrap">
+    <div class="bar" id="modeBar">
+      <button type="button" data-mode="normal" class="active">通常</button>
+      <button type="button" data-mode="ta10">10問TA</button>
+      <button type="button" data-mode="ta20">20問TA</button>
+      <button type="button" data-mode="taAll">全問TA</button>
     </div>
-
+    <div class="bar" id="danBar"></div>
     <div class="hud">
-      <span id="progressText">のこり: 81まい</span>
-      <span class="timer" id="timerText">00.0秒</span>
-      <span id="doneText">できた: 0</span>
+      <span id="rem">のこり: 0</span>
+      <span id="clock">0.0秒</span>
+      <span id="status">待機中</span>
     </div>
 
-    <div class="stage" id="stage">
-      <div class="card-scene" id="cardScene">
-        <div class="card" id="card">
-          <div class="face face-front">
-            <div class="question" id="questionText">2 × 3</div>
-            <div class="hint">タップで こたえ</div>
-          </div>
-          <div class="face face-back">
-            <div class="answer-row">
-              <span class="answer-expr" id="answerExpr">2 × 3 =</span>
-              <span class="answer-num" id="answerNum">6</span>
-            </div>
-            <div class="dot-wrap" id="dotWrap"></div>
-            <div class="dot-caption" id="dotCaption">3こずつ が 2ぎょう</div>
-          </div>
-        </div>
-      </div>
+    <div class="card" id="card">
+      <div class="q" id="qText">-</div>
+      <div class="a" id="aText">-</div>
     </div>
 
-    <div class="controls" id="controlsFront">
-      <button type="button" class="btn btn-flip" id="flipBtn">こたえを みる</button>
+    <div class="actions" id="frontActions">
+      <button type="button" class="full" id="showBtn">こたえをみる</button>
     </div>
-    <div class="controls hidden" id="controlsBack">
-      <button type="button" class="btn btn-retry" id="retryBtn">もう一回</button>
-      <button type="button" class="btn btn-ok" id="okBtn">できた！</button>
+    <div class="actions" id="backActions" style="display:none;">
+      <button type="button" class="retry" id="retryBtn">もう一回</button>
+      <button type="button" class="ok" id="okBtn">できた！</button>
     </div>
 
-    <section class="result-panel" id="resultPanel">
-      <h2 style="margin:0; font-size:18px;">けっか（解答時間ログ）</h2>
-      <div class="result-grid">
-        <div class="kpi"><div class="kpi-label">合計タイム</div><div class="kpi-val" id="sumTime">-</div></div>
-        <div class="kpi"><div class="kpi-label">平均解答</div><div class="kpi-val" id="avgTime">-</div></div>
-        <div class="kpi"><div class="kpi-label">「もう一回」</div><div class="kpi-val" id="retryCount">-</div></div>
-      </div>
-      <div>
-        <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px;">時間がかかった問題（上位3件）</div>
-        <ol class="log-list" id="slowestList"></ol>
-      </div>
-      <div>
-        <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px;">過去のタイムアタック履歴</div>
-        <table class="history-table">
-          <thead><tr><th>日時</th><th>モード</th><th>段</th><th>合計</th><th>平均</th></tr></thead>
-          <tbody id="historyBody"></tbody>
-        </table>
-      </div>
-      <div class="sub-actions">
-        <button type="button" class="btn-sub" id="restartBtn">もういちど挑戦</button>
-        <button type="button" class="btn-sub" id="clearHistoryBtn">履歴を消去</button>
-      </div>
-    </section>
+    <div class="log" id="logBox"></div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'kuku_ta_history_v3';
-    const allCards = [];
-    for (let a = 1; a <= 9; a++) {
-      for (let b = 1; b <= 9; b++) {
-        allCards.push({ id: `${a}x${b}`, a, b, answer: a * b, dan: a });
-      }
-    }
-
-    let mode = 'normal'; // normal | ta10 | ta20 | taAll
-    let selectedDan = 0;
-    let queue = [];
-    let currentCard = null;
-    let cardStartMs = 0;
-    let sessionStartMs = 0;
-    let timerId = null;
-    let isFlipped = false;
-    let doneCount = 0;
-    let retryCount = 0;
-    let records = [];
-
-    const cardEl = document.getElementById('card');
-    const cardScene = document.getElementById('cardScene');
-    const stageEl = document.getElementById('stage');
-    const resultPanel = document.getElementById('resultPanel');
-    const controlsFront = document.getElementById('controlsFront');
-    const controlsBack = document.getElementById('controlsBack');
-    const timerText = document.getElementById('timerText');
-    const progressText = document.getElementById('progressText');
-    const doneText = document.getElementById('doneText');
-
-    function modeLabel(m) {
-      if (m === 'ta10') return '10問TA';
-      if (m === 'ta20') return '20問TA';
-      if (m === 'taAll') return '全問TA';
-      return '通常';
-    }
-
-    function shuffle(arr) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function formatSec(ms) {
-      return `${(ms / 1000).toFixed(1)}秒`;
-    }
-
-    function buildFilters() {
-      const el = document.getElementById('filters');
-      el.innerHTML = '';
-      const opts = [{ label: 'ぜんぶ', val: 0 }];
-      for (let d = 1; d <= 9; d++) opts.push({ label: `${d}のだん`, val: d });
-      opts.forEach(o => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'chip' + (selectedDan === o.val ? ' active' : '');
-        btn.textContent = o.label;
-        btn.addEventListener('click', () => {
-          selectedDan = o.val;
-          buildFilters();
-          startSession();
-        });
-        el.appendChild(btn);
-      });
-    }
-
-    function renderDots(a, b) {
-      const cols = b, rows = a, size = 18, gap = 7, pad = 8;
-      const w = cols * size + (cols - 1) * gap + pad * 2;
-      const h = rows * size + (rows - 1) * gap + pad * 2;
-      let circles = '';
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cx = pad + c * (size + gap) + size / 2;
-          const cy = pad + r * (size + gap) + size / 2;
-          circles += `<circle cx="${cx}" cy="${cy}" r="${size / 2}" fill="#3b82f6" />`;
+    (function () {
+      const cardsAll = [];
+      for (let a = 1; a <= 9; a++) {
+        for (let b = 1; b <= 9; b++) {
+          cardsAll.push({ a, b, ans: a * b, dan: a });
         }
       }
-      document.getElementById('dotWrap').innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${circles}</svg>`;
-      document.getElementById('dotCaption').textContent = `${b}こずつ が ${a}ぎょう`;
-    }
 
-    function startTimer() {
-      stopTimer();
-      sessionStartMs = performance.now();
-      timerId = setInterval(() => {
-        timerText.textContent = formatSec(performance.now() - sessionStartMs);
-      }, 100);
-    }
+      let mode = 'normal';
+      let dan = 0;
+      let queue = [];
+      let current = null;
+      let shown = false;
+      let startTime = 0;
+      let qStart = 0;
+      let timer = null;
+      let logs = [];
 
-    function stopTimer() {
-      if (timerId) {
-        clearInterval(timerId);
-        timerId = null;
+      const qText = document.getElementById('qText');
+      const aText = document.getElementById('aText');
+      const card = document.getElementById('card');
+      const remEl = document.getElementById('rem');
+      const clockEl = document.getElementById('clock');
+      const statusEl = document.getElementById('status');
+      const frontActions = document.getElementById('frontActions');
+      const backActions = document.getElementById('backActions');
+      const logBox = document.getElementById('logBox');
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
       }
-    }
 
-    function loadHistory() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      } catch {
-        return [];
+      function buildDanBar() {
+        const bar = document.getElementById('danBar');
+        bar.innerHTML = '';
+        const list = [{ label: 'ぜんぶ', val: 0 }];
+        for (let d = 1; d <= 9; d++) list.push({ label: d + 'の段', val: d });
+        list.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = item.label;
+          if (dan === item.val) btn.classList.add('active');
+          btn.onclick = function () {
+            dan = item.val;
+            buildDanBar();
+            start();
+          };
+          bar.appendChild(btn);
+        });
       }
-    }
 
-    function saveHistory(entry) {
-      try {
-        const list = loadHistory();
-        list.unshift(entry);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
-      } catch {
-        // ストレージ制限時は無視
+      function stopClock() {
+        if (timer) { clearInterval(timer); timer = null; }
       }
-    }
 
-    function renderHistoryTable() {
-      const tbody = document.getElementById('historyBody');
-      const list = loadHistory();
-      if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="5" style="color:#64748b;">まだ履歴がありません</td></tr>';
-        return;
+      function startClock() {
+        stopClock();
+        startTime = Date.now();
+        timer = setInterval(() => {
+          clockEl.textContent = ((Date.now() - startTime) / 1000).toFixed(1) + '秒';
+        }, 100);
       }
-      tbody.innerHTML = list.map(row => `
-        <tr>
-          <td>${row.date}</td>
-          <td>${row.mode}</td>
-          <td>${row.dan}</td>
-          <td>${formatSec(row.totalMs)}</td>
-          <td>${formatSec(row.avgMs)}</td>
-        </tr>
-      `).join('');
-    }
 
-    function setFlipped(state) {
-      isFlipped = state;
-      cardEl.classList.toggle('is-flipped', state);
-      controlsFront.classList.toggle('hidden', state);
-      controlsBack.classList.toggle('hidden', !state);
-    }
+      function start() {
+        stopClock();
+        logBox.classList.remove('show');
+        logBox.innerHTML = '';
+        logs = [];
+        clockEl.textContent = '0.0秒';
 
-    function updateHud() {
-      const rem = queue.length + (currentCard ? 1 : 0);
-      progressText.textContent = `のこり: ${rem}まい`;
-      doneText.textContent = `できた: ${doneCount}`;
-    }
+        let pool = dan === 0 ? cardsAll : cardsAll.filter(c => c.dan === dan);
+        pool = shuffle(pool);
+        if (mode === 'ta10') pool = pool.slice(0, Math.min(10, pool.length));
+        if (mode === 'ta20') pool = pool.slice(0, Math.min(20, pool.length));
+        queue = pool;
 
-    function startSession() {
-      stopTimer();
-      resultPanel.classList.remove('show');
-      stageEl.classList.remove('hidden');
-      doneCount = 0;
-      retryCount = 0;
-      records = [];
-      timerText.textContent = '00.0秒';
+        if (mode !== 'normal') startClock();
+        next();
+      }
 
-      const base = selectedDan === 0 ? allCards : allCards.filter(c => c.dan === selectedDan);
-      let deck = shuffle(base);
-      if (mode === 'ta10') deck = deck.slice(0, Math.min(10, deck.length));
-      if (mode === 'ta20') deck = deck.slice(0, Math.min(20, deck.length));
-      queue = deck.map(c => ({ ...c }));
+      function finish() {
+        stopClock();
+        const totalSec = mode !== 'normal'
+          ? ((Date.now() - startTime) / 1000).toFixed(1)
+          : (logs.reduce((s, x) => s + x.ms, 0) / 1000).toFixed(1);
+        const avgSec = logs.length
+          ? (logs.reduce((s, x) => s + x.ms, 0) / logs.length / 1000).toFixed(2)
+          : '0.00';
+        const worst = logs.slice().sort((a, b) => b.ms - a.ms).slice(0, 3);
 
-      if (mode !== 'normal') startTimer();
-      nextCard();
-    }
+        frontActions.style.display = 'none';
+        backActions.style.display = 'none';
+        qText.textContent = 'しゅうりょう';
+        aText.textContent = '';
+        card.classList.remove('show-ans');
+        statusEl.textContent = '完了';
 
-    function finishSession() {
-      stopTimer();
-      const totalMs = mode !== 'normal'
-        ? performance.now() - sessionStartMs
-        : records.reduce((s, r) => s + r.elapsedMs, 0);
-      const avgMs = records.length ? totalMs / records.length : 0;
+        logBox.innerHTML =
+          '<div><strong>合計:</strong> ' + totalSec + '秒 / <strong>平均:</strong> ' + avgSec + '秒</div>' +
+          '<div style="margin-top:8px;"><strong>遅かった問題:</strong></div>' +
+          '<ol>' + worst.map(w => '<li>' + w.a + ' × ' + w.b + ' (' + (w.ms / 1000).toFixed(2) + '秒)</li>').join('') + '</ol>' +
+          '<button type="button" id="againBtn">もういちど</button>';
+        logBox.classList.add('show');
+        document.getElementById('againBtn').onclick = start;
+      }
 
-      document.getElementById('sumTime').textContent = formatSec(totalMs);
-      document.getElementById('avgTime').textContent = formatSec(
+      function next() {
+        shown = false;
+        card.classList.remove('show-ans');
+        frontActions.style.display = 'grid';
+        backActions.style.display = 'none';
+
+        if (!queue.length) {
+          current = null;
+          remEl.textContent = 'のこり: 0';
+          finish();
+          return;
+        }
+        current = queue.shift();
+        remEl.textContent = 'のこり: ' + (queue.length + 1);
+        statusEl.textContent = '出題中';
+        qText.textContent = current.a + ' × ' + current.b;
+        aText.textContent = '= ' + current.ans;
+        qStart = Date.now();
+      }
+
+      function reveal() {
+        if (!current || shown) return;
+        shown = true;
+        card.classList.add('show-ans');
+        frontActions.style.display = 'none';
+        backActions.style.display = 'grid';
+      }
+
+      function record(retried) {
+        if (!current) return;
+        logs.push({ a: current.a, b: current.b, ms: Date.now() - qStart, retried });
+        if (retried) {
+          const pos = Math.min(queue.length, 2);
+          queue.splice(pos, 0, current);
+        }
+        next();
+      }
+
+      document.querySelectorAll('#modeBar button').forEach(btn => {
+        btn.onclick = function () {
+          mode = btn.dataset.mode;
+          document.querySelectorAll('#modeBar button').forEach(b => b.classList.toggle('active', b === btn));
+          start();
+        };
+      });
+
+      card.onclick = reveal;
+      document.getElementById('showBtn').onclick = reveal;
+      document.getElementById('okBtn').onclick = function () { record(false); };
+      document.getElementById('retryBtn').onclick = function () { record(true); };
+
+      buildDanBar();
+      start();
+    })();
+  </script>
+</body>
+</html>
