@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>九九フラッシュカード（タイムアタック対応）</title>
+  <title>九九フラッシュカード（全問TA対応）</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -27,8 +27,9 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      min-height: 100vh;
-      min-height: 100dvh;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
@@ -37,30 +38,30 @@
     .app {
       display: flex;
       flex-direction: column;
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      height: 100%;
       max-width: 760px;
       margin: 0 auto;
-      gap: 10px;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 8px;
     }
 
     .topbar {
+      flex-shrink: 0;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 10px 14px;
+      border-radius: 14px;
+      padding: 8px 12px;
     }
 
     .modes, .filters {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
 
     .chip {
@@ -68,7 +69,7 @@
       background: #fff;
       color: var(--text);
       border-radius: 999px;
-      padding: 6px 11px;
+      padding: 5px 10px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
@@ -82,6 +83,7 @@
     }
 
     .hud {
+      flex-shrink: 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -98,22 +100,20 @@
 
     .stage {
       flex: 1 1 auto;
-      min-height: 290px;
+      min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      -webkit-perspective: 1200px;
-      perspective: 1200px;
     }
 
     .card-scene {
       width: 100%;
-      height: 100%;
-      min-height: 290px;
-      max-height: 430px;
+      height: clamp(250px, 46dvh, 430px);
       position: relative;
       cursor: pointer;
       touch-action: manipulation;
+      -webkit-perspective: 1200px;
+      perspective: 1200px;
     }
 
     .card {
@@ -122,8 +122,8 @@
       position: relative;
       -webkit-transform-style: preserve-3d;
       transform-style: preserve-3d;
-      -webkit-transition: -webkit-transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      -webkit-transition: -webkit-transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .card.is-flipped {
@@ -133,41 +133,59 @@
 
     .face {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       border-radius: 24px;
-      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.09);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 18px;
+      border: 2px solid #e2e8f0;
       -webkit-backface-visibility: hidden;
       backface-visibility: hidden;
-      border: 2px solid #e2e8f0;
+      transition: visibility 0s linear 0.17s;
     }
 
     .face-front {
       background: var(--card-front);
-      -webkit-transform: rotateY(0deg) translateZ(1px);
-      transform: rotateY(0deg) translateZ(1px);
+      -webkit-transform: rotateY(0deg);
+      transform: rotateY(0deg);
+      visibility: visible;
+      z-index: 2;
     }
 
     .face-back {
       background: var(--card-back);
       border-color: #fde68a;
-      -webkit-transform: rotateY(180deg) translateZ(1px);
-      transform: rotateY(180deg) translateZ(1px);
+      -webkit-transform: rotateY(180deg);
+      transform: rotateY(180deg);
+      visibility: hidden;
+      z-index: 1;
+    }
+
+    .card.is-flipped .face-front {
+      visibility: hidden;
+      z-index: 1;
+    }
+
+    .card.is-flipped .face-back {
+      visibility: visible;
+      z-index: 2;
     }
 
     .question {
-      font-size: clamp(64px, 14vw, 112px);
+      font-size: clamp(60px, 13vw, 108px);
       font-weight: 800;
       letter-spacing: 0.04em;
       user-select: none;
     }
 
     .hint {
-      margin-top: 12px;
+      margin-top: 10px;
       font-size: 14px;
       color: var(--muted);
     }
@@ -176,38 +194,47 @@
       display: flex;
       align-items: baseline;
       gap: 10px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .answer-expr {
-      font-size: clamp(22px, 4.5vw, 32px);
+      font-size: clamp(22px, 4.2vw, 32px);
       color: var(--muted);
       font-weight: 700;
     }
 
     .answer-num {
-      font-size: clamp(54px, 11vw, 90px);
+      font-size: clamp(50px, 10vw, 86px);
       font-weight: 800;
       color: var(--primary);
       line-height: 1;
     }
 
-    .dot-wrap svg {
-      max-width: 240px;
-      max-height: 165px;
+    .dot-wrap {
       width: 100%;
+      max-width: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dot-wrap svg {
+      max-width: 100%;
+      max-height: 145px;
+      width: auto;
       height: auto;
       display: block;
     }
 
     .dot-caption {
-      margin-top: 8px;
-      font-size: 14px;
+      margin-top: 6px;
+      font-size: 13px;
       color: var(--muted);
       font-weight: 600;
     }
 
     .controls {
+      flex-shrink: 0;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
@@ -230,10 +257,14 @@
 
     .result-panel {
       display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 18px;
+      padding: 16px;
       gap: 12px;
     }
 
@@ -263,7 +294,6 @@
       margin: 0;
       padding-left: 18px;
       font-size: 14px;
-      color: var(--text);
     }
 
     .history-table {
@@ -304,6 +334,7 @@
         <button class="chip active" data-mode="normal">通常</button>
         <button class="chip" data-mode="ta10">10問TA</button>
         <button class="chip" data-mode="ta20">20問TA</button>
+        <button class="chip" data-mode="taAll">全問TA</button>
       </div>
       <div class="filters" id="filters"></div>
     </div>
@@ -345,278 +376,4 @@
       <h2 style="margin:0; font-size:18px;">けっか（解答時間ログ）</h2>
       <div class="result-grid">
         <div class="kpi"><div class="kpi-label">合計タイム</div><div class="kpi-val" id="sumTime">-</div></div>
-        <div class="kpi"><div class="kpi-label">平均解答</div><div class="kpi-val" id="avgTime">-</div></div>
-        <div class="kpi"><div class="kpi-label">「もう一回」</div><div class="kpi-val" id="retryCount">-</div></div>
-      </div>
-      <div>
-        <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px;">時間がかかった問題（上位3件）</div>
-        <ol class="log-list" id="slowestList"></ol>
-      </div>
-      <div>
-        <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px;">過去のタイムアタック履歴</div>
-        <table class="history-table">
-          <thead><tr><th>日時</th><th>モード</th><th>段</th><th>合計</th><th>平均</th></tr></thead>
-          <tbody id="historyBody"></tbody>
-        </table>
-      </div>
-      <div class="sub-actions">
-        <button class="btn-sub" id="restartBtn">もういちど挑戦</button>
-        <button class="btn-sub" id="clearHistoryBtn">履歴を消去</button>
-      </div>
-    </section>
-  </div>
-
-  <script>
-    const STORAGE_KEY = 'kuku_ta_history_v1';
-    const allCards = [];
-    for (let a = 1; a <= 9; a++) {
-      for (let b = 1; b <= 9; b++) {
-        allCards.push({ id: `${a}x${b}`, a, b, answer: a * b, dan: a });
-      }
-    }
-
-    let mode = 'normal'; // normal | ta10 | ta20
-    let selectedDan = 0;
-    let queue = [];
-    let currentCard = null;
-    let cardStartMs = 0;
-    let sessionStartMs = 0;
-    let timerId = null;
-    let isFlipped = false;
-    let doneCount = 0;
-    let retryCount = 0;
-    let records = []; // { id, label, elapsedMs, retried }
-
-    const cardEl = document.getElementById('card');
-    const cardScene = document.getElementById('cardScene');
-    const stageEl = document.getElementById('stage');
-    const resultPanel = document.getElementById('resultPanel');
-    const controlsFront = document.getElementById('controlsFront');
-    const controlsBack = document.getElementById('controlsBack');
-    const timerText = document.getElementById('timerText');
-    const progressText = document.getElementById('progressText');
-    const doneText = document.getElementById('doneText');
-
-    function shuffle(arr) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function formatSec(ms) {
-      return `${(ms / 1000).toFixed(1)}秒`;
-    }
-
-    function buildFilters() {
-      const el = document.getElementById('filters');
-      el.innerHTML = '';
-      const opts = [{ label: 'ぜんぶ', val: 0 }];
-      for (let d = 1; d <= 9; d++) opts.push({ label: `${d}のだん`, val: d });
-      opts.forEach(o => {
-        const btn = document.createElement('button');
-        btn.className = 'chip' + (selectedDan === o.val ? ' active' : '');
-        btn.textContent = o.label;
-        btn.addEventListener('click', () => {
-          selectedDan = o.val;
-          buildFilters();
-          startSession();
-        });
-        el.appendChild(btn);
-      });
-    }
-
-    function renderDots(a, b) {
-      const cols = b, rows = a, size = 18, gap = 7, pad = 8;
-      const w = cols * size + (cols - 1) * gap + pad * 2;
-      const h = rows * size + (rows - 1) * gap + pad * 2;
-      let circles = '';
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cx = pad + c * (size + gap) + size / 2;
-          const cy = pad + r * (size + gap) + size / 2;
-          circles += `<circle cx="${cx}" cy="${cy}" r="${size / 2}" fill="#3b82f6" />`;
-        }
-      }
-      document.getElementById('dotWrap').innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${circles}</svg>`;
-      document.getElementById('dotCaption').textContent = `${b}こずつ が ${a}ぎょう`;
-    }
-
-    function startTimer() {
-      stopTimer();
-      sessionStartMs = performance.now();
-      timerId = setInterval(() => {
-        timerText.textContent = formatSec(performance.now() - sessionStartMs);
-      }, 100);
-    }
-
-    function stopTimer() {
-      if (timerId) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-    }
-
-    function loadHistory() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      } catch {
-        return [];
-      }
-    }
-
-    function saveHistory(entry) {
-      const list = loadHistory();
-      list.unshift(entry);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 15)));
-    }
-
-    function renderHistoryTable() {
-      const tbody = document.getElementById('historyBody');
-      const list = loadHistory();
-      if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="5" style="color:#64748b;">まだ履歴がありません</td></tr>';
-        return;
-      }
-      tbody.innerHTML = list.map(row => `
-        <tr>
-          <td>${row.date}</td>
-          <td>${row.mode}</td>
-          <td>${row.dan}</td>
-          <td>${formatSec(row.totalMs)}</td>
-          <td>${formatSec(row.avgMs)}</td>
-        </tr>
-      `).join('');
-    }
-
-    function setFlipped(state) {
-      isFlipped = state;
-      cardEl.classList.toggle('is-flipped', state);
-      controlsFront.style.display = state ? 'none' : 'grid';
-      controlsBack.style.display = state ? 'grid' : 'none';
-    }
-
-    function updateHud() {
-      const rem = queue.length + (currentCard ? 1 : 0);
-      progressText.textContent = `のこり: ${rem}まい`;
-      doneText.textContent = `できた: ${doneCount}`;
-    }
-
-    function startSession() {
-      stopTimer();
-      resultPanel.classList.remove('show');
-      stageEl.style.display = 'flex';
-      doneCount = 0;
-      retryCount = 0;
-      records = [];
-      timerText.textContent = '00.0秒';
-
-      const base = selectedDan === 0 ? allCards : allCards.filter(c => c.dan === selectedDan);
-      let deck = shuffle(base);
-      if (mode === 'ta10') deck = deck.slice(0, Math.min(10, deck.length));
-      if (mode === 'ta20') deck = deck.slice(0, Math.min(20, deck.length));
-      queue = deck.map(c => ({ ...c }));
-
-      if (mode !== 'normal') startTimer();
-      nextCard();
-    }
-
-    function finishSession() {
-      stopTimer();
-      const totalMs = mode !== 'normal'
-        ? performance.now() - sessionStartMs
-        : records.reduce((s, r) => s + r.elapsedMs, 0);
-      const avgMs = records.length ? totalMs / records.length : 0;
-
-      document.getElementById('sumTime').textContent = formatSec(totalMs);
-      document.getElementById('avgTime').textContent = formatSec(avgMs);
-      document.getElementById('retryCount').textContent = `${retryCount}回`;
-
-      const slowest = records.slice().sort((a, b) => b.elapsedMs - a.elapsedMs).slice(0, 3);
-      document.getElementById('slowestList').innerHTML = slowest.length
-        ? slowest.map(r => `<li>${r.label} — ${formatSec(r.elapsedMs)}${r.retried ? '（やり直しあり）' : ''}</li>`).join('')
-        : '<li>記録なし</li>';
-
-      if (mode !== 'normal' && records.length) {
-        const now = new Date();
-        const date = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        saveHistory({
-          date,
-          mode: mode === 'ta10' ? '10問TA' : '20問TA',
-          dan: selectedDan === 0 ? 'ぜんぶ' : `${selectedDan}の段`,
-          totalMs,
-          avgMs
-        });
-      }
-
-      renderHistoryTable();
-      stageEl.style.display = 'none';
-      controlsFront.style.display = 'none';
-      controlsBack.style.display = 'none';
-      resultPanel.classList.add('show');
-    }
-
-    function nextCard() {
-      setFlipped(false);
-      if (!queue.length) {
-        currentCard = null;
-        updateHud();
-        finishSession();
-        return;
-      }
-      currentCard = queue.shift();
-      document.getElementById('questionText').textContent = `${currentCard.a} × ${currentCard.b}`;
-      document.getElementById('answerExpr').textContent = `${currentCard.a} × ${currentCard.b} =`;
-      document.getElementById('answerNum').textContent = currentCard.answer;
-      renderDots(currentCard.a, currentCard.b);
-      cardStartMs = performance.now();
-      updateHud();
-    }
-
-    function flipCard() {
-      if (!currentCard) return;
-      setFlipped(!isFlipped);
-    }
-
-    document.querySelectorAll('#modeButtons .chip').forEach(btn => {
-      btn.addEventListener('click', () => {
-        mode = btn.dataset.mode;
-        document.querySelectorAll('#modeButtons .chip').forEach(b => b.classList.toggle('active', b === btn));
-        startSession();
-      });
-    });
-
-    cardScene.addEventListener('click', flipCard);
-    document.getElementById('flipBtn').addEventListener('click', flipCard);
-
-    document.getElementById('okBtn').addEventListener('click', () => {
-      if (!currentCard) return;
-      const elapsedMs = performance.now() - cardStartMs;
-      records.push({ id: currentCard.id, label: `${currentCard.a} × ${currentCard.b}`, elapsedMs, retried: false });
-      doneCount++;
-      nextCard();
-    });
-
-    document.getElementById('retryBtn').addEventListener('click', () => {
-      if (!currentCard) return;
-      const elapsedMs = performance.now() - cardStartMs;
-      records.push({ id: currentCard.id, label: `${currentCard.a} × ${currentCard.b}`, elapsedMs, retried: true });
-      retryCount++;
-      const insertAt = Math.min(queue.length, 2 + Math.floor(Math.random() * 2));
-      queue.splice(insertAt, 0, currentCard);
-      nextCard();
-    });
-
-    document.getElementById('restartBtn').addEventListener('click', startSession);
-    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_KEY);
-      renderHistoryTable();
-    });
-
-    buildFilters();
-    startSession();
-  </script>
-</body>
-</html>
+        <div class="kpi"><div
