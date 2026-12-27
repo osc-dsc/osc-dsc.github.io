@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>くり下がりの ひき算（暗唱カード）</title>
+    <style>
+        :root {
+            --primary: rgb(30, 60, 145);
+            --primary-light: rgb(46, 82, 180);
+            --primary-dark: rgb(20, 42, 108);
+            --primary-tint: rgb(238, 242, 251);
+            --bg: #ffffff;
+            --surface: #f8fafc;
+            --border: #e2e8f0;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --text-light: #94a3b8;
+            --radius-lg: 24px;
+            --radius-md: 16px;
+            --radius-sm: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 560px;
+            min-height: 82vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .screen {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 24px;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* ========== Animations ========== */
+        @keyframes cardIn {
+            0% { transform: scale(0.96); opacity: 0.4; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes ansPop {
+            0% { transform: scale(0.84); opacity: 0.2; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-card {
+            animation: cardIn 0.2s ease-out forwards;
+        }
+
+        .animate-ans {
+            animation: ansPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* ========== Buttons ========== */
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            border: none;
+            outline: none;
+            transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        button:active {
+            transform: scale(0.97) translateY(1px);
+        }
+
+        /* ========== Screen 1: Start ========== */
+        .header {
+            text-align: center;
+            padding-top: 12px;
+        }
+
+        .header h1 {
+            font-size: clamp(1.6rem, 6vw, 2.25rem);
+            font-weight: 800;
+            color: var(--primary);
+            letter-spacing: -0.01em;
+            line-height: 1.25;
+        }
+
+        .header p {
+            margin-top: 6px;
+            font-size: clamp(0.9rem, 3.2vw, 1rem);
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .settings {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .section-label {
+            font-size: 0.875rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            padding-left: 4px;
+        }
+
+        .mode-all-btn {
+            width: 100%;
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            border: 2px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: clamp(1.05rem, 4vw, 1.2rem);
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .mode-all-btn.selected {
+            border-color: var(--primary);
+            background: var(--primary-tint);
+            color: var(--primary);
+        }
+
+        .mode-all-btn .check {
+            opacity: 0;
+            font-size: 1.1rem;
+            font-weight: 900;
+        }
+
+        .mode-all-btn.selected .check {
+            opacity: 1;
+        }
+
+        .minuend-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .minuend-btn {
+            padding: 14px 4px;
+            border-radius: var(--radius-md);
+            border: 2px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: clamp(1.05rem, 4vw, 1.2rem);
+            font-weight: 800;
+        }
+
+        .minuend-btn.selected {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 3px 10px rgba(30, 60, 145, 0.22);
+        }
+
+        .order-toggle {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            padding: 6px;
+            background: #f1f5f9;
+            border-radius: var(--radius-md);
+        }
+
+        .order-btn {
+            padding: 12px 8px;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 1rem;
+            font-weight: 800;
+        }
+
+        .order-btn.selected {
+            background: #ffffff;
+            color: var(--primary);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 20px 16px;
+            border-radius: var(--radius-md);
+            background: var(--primary);
+            color: #ffffff;
+            font-size: clamp(1.3rem, 5vw, 1.65rem);
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            box-shadow: 0 6px 18px rgba(30, 60, 145, 0.24);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-light);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 16px;
+            border-radius: var(--radius-md);
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 1.1rem;
+            font-weight: 800;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        /* ========== Screen 2: Flashcard ========== */
+        .top-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .top-bar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .back-btn {
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        .back-btn:hover {
+            background: #e2e8f0;
+        }
+
+        .progress-text {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: #f1f5f9;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            border-radius: 999px;
+            transition: width 0.28s ease;
+        }
+
+        .card {
+            flex: 1;
+            min-height: 240px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+            padding: 28px 16px;
+        }
+
+        .equation {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(8px, 2.5vw, 18px);
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .num {
+            font-size: clamp(3rem, 13vw, 5.2rem);
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .op {
+            font-size: clamp(2rem, 8vw, 3.5rem);
+            color: var(--text-light);
+        }
+
+        .ans {
+            font-size: clamp(3rem, 13vw, 5.2rem);
+            min-width: 1.15em;
+            text-align: center;
+            color: #cbd5e1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .ans.revealed {
+            color: var(--primary);
+        }
+
+        .action-area {
+            padding-bottom: 4px;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 24px 16px;
+            border-radius: var(--radius-md);
+            font-size: clamp(1.3rem, 5.5vw, 1.75rem);
+            font-weight: 800;
+            letter-spacing: 0.02em;
+        }
+
+        .action-btn.state-question {
+            background: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 6px 18px rgba(30, 60, 145, 0.25);
+        }
+
+        .action-btn.state-question:hover {
+            background: var(--primary-light);
+        }
+
+        .action-btn.state-answer {
+            background: var(--primary-tint);
+            color: var(--primary);
+            border: 2px solid var(--primary);
+            box-shadow: none;
+        }
+
+        .action-btn.state-answer:hover {
+            background: rgb(226, 233, 248);
+        }
+
+        .key-hint {
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-light);
+            margin-top: 10px;
+        }
+
+        @media (max-width: 640px) {
+            .key-hint {
+                display: none;
+            }
+        }
+
+        /* ========== Screen 3: Complete ========== */
+        .complete-header {
+            text-align: center;
+            margin-top: 24px;
+        }
+
+        .complete-header .emoji {
+            font-size: 4rem;
+            line-height: 1.2;
+            margin-bottom: 12px;
+        }
+
+        .complete-header h2 {
+            font-size: clamp(1.8rem, 7vw, 2.4rem);
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 8px;
+        }
+
+        .complete-header p {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .stat-box {
+            background: var(--primary-tint);
+            border: 1px solid rgba(30, 60, 145, 0.14);
+            border-radius: var(--radius-md);
+            padding: 18px 12px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: clamp(1.6rem, 6vw, 2.1rem);
+            font-weight: 800;
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .complete-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 12px;
+        }
+
+        @media (min-height: 700px) {
+            .container {
+                min-height: 580px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- ==================== SCREEN 1: START ==================== -->
+        <section id="screen-start" class="screen active">
+            <div class="header">
+                <h1>くり下がりの ひき算</h1>
+                <p>（暗唱カード・ぜんぶで 36もん）</p>
+            </div>
+
+            <div class="settings">
+                <div>
+                    <div class="section-label">もんだいを えらぶ</div>
+                    <button id="mode-all-btn" class="mode-all-btn selected" onclick="selectMode('all')">
+                        <span>ぜんぶ（36もん）</span>
+                        <span class="check">✓</span>
+                    </button>
+                    <div id="minuend-grid" class="minuend-grid">
+                        <!-- 11- to 18- generated by JS -->
+                    </div>
+                </div>
+
+                <div>
+                    <div class="section-label">ならびじゅん</div>
+                    <div class="order-toggle">
+                        <button id="order-seq-btn" class="order-btn selected" onclick="selectOrder('seq')">じゅんばん</button>
+                        <button id="order-shuffle-btn" class="order-btn" onclick="selectOrder('shuffle')">シャッフル</button>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <button class="btn-primary" onclick="startQuiz()">スタート！</button>
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 2: FLASHCARD ==================== -->
+        <section id="screen-quiz" class="screen">
+            <div class="top-bar">
+                <div class="top-bar-row">
+                    <button class="back-btn" onclick="goHome()">← もどる</button>
+                    <div class="progress-text">
+                        <span id="progress-current">1</span> / <span id="progress-total">36</span>
+                    </div>
+                </div>
+                <div class="progress-track">
+                    <div id="progress-fill" class="progress-fill"></div>
+                </div>
+            </div>
+
+            <div id="flashcard" class="card">
+                <div class="equation">
+                    <span id="card-a" class="num">13</span>
+                    <span class="op">−</span>
+                    <span id="card-b" class="num">7</span>
+                    <span class="op">＝</span>
+                    <span id="card-answer" class="ans">?</span>
+                </div>
+            </div>
+
+            <div class="action-area">
+                <button id="action-btn" class="action-btn state-question" onclick="handleAction()">
+                    できた！（こたえを みる）
+                </button>
+                <div class="key-hint">スペースキー / Enterキー でも すすめます</div>
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 3: COMPLETE ==================== -->
+        <section id="screen-complete" class="screen">
+            <div class="complete-header animate-card">
+                <div class="emoji">🎉</div>
+                <h2>おつかれさま！</h2>
+                <p>さいごまで 暗唱できたよ！</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">やった もんだい</div>
+                    <div class="stat-value"><span id="complete-count">36</span><span style="font-size: 1rem; margin-left: 4px;">もん</span></div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">かかった じかん</div>
+                    <div id="complete-time" class="stat-value">00:45</div>
+                </div>
+            </div>
+
+            <div class="complete-actions">
+                <button class="btn-primary" onclick="startQuiz()">もういちど</button>
+                <button class="btn-secondary" onclick="goHome()">モードを えらぶ</button>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // 11〜18 − 2〜9 で答えが2〜9になる全36パターンを自動生成
+        const ALL_QUESTIONS = [];
+        for (let a = 11; a <= 18; a++) {
+            for (let b = 2; b <= 9; b++) {
+                const ans = a - b;
+                if (ans >= 2 && ans <= 9) {
+                    ALL_QUESTIONS.push({ a, b, answer: ans });
+                }
+            }
+        }
+
+        const state = {
+            selectedMode: 'all', // 'all' or 11..18
+            selectedOrder: 'seq', // 'seq' or 'shuffle'
+            questions: [],
+            currentIndex: 0,
+            isAnswerShown: false,
+            startTime: null
+        };
+
+        // ひかれる数（11〜18）のボタンを生成
+        function initMinuendButtons() {
+            const grid = document.getElementById('minuend-grid');
+            grid.innerHTML = '';
+            for (let a = 11; a <= 18; a++) {
+                const btn = document.createElement('button');
+                btn.id = `mode-a-${a}`;
+                btn.className = 'minuend-btn';
+                btn.textContent = `${a} −`;
+                btn.onclick = () => selectMode(a);
+                grid.appendChild(btn);
+            }
+            updateSelectionUI();
+        }
+
+        function selectMode(mode) {
+            state.selectedMode = mode;
+            updateSelectionUI();
+        }
+
+        function selectOrder(order) {
+            state.selectedOrder = order;
+            updateSelectionUI();
+        }
+
+        function updateSelectionUI() {
+            const allBtn = document.getElementById('mode-all-btn');
+            allBtn.classList.toggle('selected', state.selectedMode === 'all');
+
+            for (let a = 11; a <= 18; a++) {
+                const btn = document.getElementById(`mode-a-${a}`);
+                btn.classList.toggle('selected', state.selectedMode === a);
+            }
+
+            document.getElementById('order-seq-btn').classList.toggle('selected', state.selectedOrder === 'seq');
+            document.getElementById('order-shuffle-btn').classList.toggle('selected', state.selectedOrder === 'shuffle');
+        }
+
+        // Fisher-Yates shuffle
+        function shuffle(arr) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function showScreen(name) {
+            document.getElementById('screen-start').classList.toggle('active', name === 'start');
+            document.getElementById('screen-quiz').classList.toggle('active', name === 'quiz');
+            document.getElementById('screen-complete').classList.toggle('active', name === 'complete');
+        }
+
+        function goHome() {
+            showScreen('start');
+        }
+
+        function startQuiz() {
+            let list = state.selectedMode === 'all'
+                ? ALL_QUESTIONS.slice()
+                : ALL_QUESTIONS.filter(q => q.a === state.selectedMode);
+
+            if (state.selectedOrder === 'shuffle') {
+                list = shuffle(list);
+            }
+
+            state.questions = list;
+            state.currentIndex = 0;
+            state.isAnswerShown = false;
+            state.startTime = Date.now();
+
+            showScreen('quiz');
+            renderCard();
+        }
+
+        function renderCard() {
+            const q = state.questions[state.currentIndex];
+            const total = state.questions.length;
+
+            state.isAnswerShown = false;
+
+            document.getElementById('progress-current').textContent = state.currentIndex + 1;
+            document.getElementById('progress-total').textContent = total;
+            document.getElementById('progress-fill').style.width = `${(state.currentIndex / total) * 100}%`;
+
+            const card = document.getElementById('flashcard');
+            card.classList.remove('animate-card');
+            void card.offsetWidth;
+            card.classList.add('animate-card');
+
+            document.getElementById('card-a').textContent = q.a;
+            document.getElementById('card-b').textContent = q.b;
+
+            const ansEl = document.getElementById('card-answer');
+            ansEl.textContent = '?';
+            ansEl.className = 'ans';
+
+            const btn = document.getElementById('action-btn');
+            btn.textContent = 'できた！（こたえを みる）';
+            btn.className = 'action-btn state-question';
+        }
+
+        function handleAction() {
+            const q = state.questions[state.currentIndex];
+            const isLast = (state.currentIndex === state.questions.length - 1);
+
+            if (!state.isAnswerShown) {
+                state.isAnswerShown = true;
+
+                const ansEl = document.getElementById('card-answer');
+                ansEl.textContent = q.answer;
+                ansEl.className = 'ans revealed animate-ans';
+
+                document.getElementById('progress-fill').style.width = `${((state.currentIndex + 1) / state.questions.length) * 100}%`;
+
+                const btn = document.getElementById('action-btn');
+                btn.textContent = isLast ? 'おわり！' : 'つぎへ';
+                btn.className = 'action-btn state-answer';
+            } else {
+                if (isLast) {
+                    showComplete();
+                } else {
+                    state.currentIndex++;
+                    renderCard();
+                }
+            }
+        }
+
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function showComplete() {
+            const elapsedSec = Math.floor((Date.now() - state.startTime) / 1000);
+            document.getElementById('complete-count').textContent = state.questions.length;
+            document.getElementById('complete-time').textContent = formatTime(elapsedSec);
+            showScreen('complete');
+        }
+
+        // キーボード操作（Space / Enter）
+        window.addEventListener('keydown', (e) => {
+            const isQuizActive = document.getElementById('screen-quiz').classList.contains('active');
+            if (!isQuizActive) return;
+
+            if (e.code === 'Space' || e.code === 'Enter') {
+                e.preventDefault();
+                handleAction();
+            }
+        });
+
+        // 初期化
+        window.onload = initMinuendButtons;
+    </script>
+</body>
+</html>
