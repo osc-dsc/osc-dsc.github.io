@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>九九TA（動作確認版）</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      background: #f4f7fb;
+      color: #1e293b;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #1e293b;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .hud { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card {
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      border-radius: 20px;
+      min-height: 240px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .q { font-size: 64px; font-weight: 800; }
+    .a { font-size: 44px; font-weight: 800; color: #2563eb; margin-top: 12px; display: none; }
+    .card.show-ans .a { display: block; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ok { background: #16a34a; color: #fff; border: none; padding: 16px; }
+    .retry { background: #ea580c; color: #fff; border: none; padding: 16px; }
+    .full { grid-column: 1 / -1; background: #2563eb; color: #fff; border: none; padding: 16px; }
+    .log { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 14px; display: none; }
+    .log.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar" id="modeBar">
+      <button type="button" data-mode="normal" class="active">通常</button>
+      <button type="button" data-mode="ta10">10問TA</button>
+      <button type="button" data-mode="ta20">20問TA</button>
+      <button type="button" data-mode="taAll">全問TA</button>
+    </div>
+    <div class="bar" id="danBar"></div>
+    <div class="hud">
+      <span id="rem">のこり: 0</span>
+      <span id="clock">0.0秒</span>
+      <span id="status">待機中</span>
+    </div>
+
+    <div class="card" id="card">
+      <div class="q" id="qText">-</div>
+      <div class="a" id="aText">-</div>
+    </div>
+
+    <div class="actions" id="frontActions">
+      <button type="button" class="full" id="showBtn">こたえをみる</button>
+    </div>
+    <div class="actions" id="backActions" style="display:none;">
+      <button type="button" class="retry" id="retryBtn">もう一回</button>
+      <button type="button" class="ok" id="okBtn">できた！</button>
+    </div>
+
+    <div class="log" id="logBox"></div>
+  </div>
+
+  <script>
+    (function () {
+      const cardsAll = [];
+      for (let a = 1; a <= 9; a++) {
+        for (let b = 1; b <= 9; b++) {
+          cardsAll.push({ a, b, ans: a * b, dan: a });
+        }
+      }
+
+      let mode = 'normal';
+      let dan = 0;
+      let queue = [];
+      let current = null;
+      let shown = false;
+      let startTime = 0;
+      let qStart = 0;
+      let timer = null;
+      let logs = [];
+
+      const qText = document.getElementById('qText');
+      const aText = document.getElementById('aText');
+      const card = document.getElementById('card');
+      const remEl = document.getElementById('rem');
+      const clockEl = document.getElementById('clock');
+      const statusEl = document.getElementById('status');
+      const frontActions = document.getElementById('frontActions');
+      const backActions = document.getElementById('backActions');
+      const logBox = document.getElementById('logBox');
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function buildDanBar() {
+        const bar = document.getElementById('danBar');
+        bar.innerHTML = '';
+        const list = [{ label: 'ぜんぶ', val: 0 }];
+        for (let d = 1; d <= 9; d++) list.push({ label: d + 'の段', val: d });
+        list.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = item.label;
+          if (dan === item.val) btn.classList.add('active');
+          btn.onclick = function () {
+            dan = item.val;
+            buildDanBar();
+            start();
+          };
+          bar.appendChild(btn);
+        });
+      }
+
+      function stopClock() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+
+      function startClock() {
+        stopClock();
+        startTime = Date.now();
+        timer = setInterval(() => {
+          clockEl.textContent = ((Date.now() - startTime) / 1000).toFixed(1) + '秒';
+        }, 100);
+      }
+
+      function start() {
+        stopClock();
+        logBox.classList.remove('show');
+        logBox.innerHTML = '';
+        logs = [];
+        clockEl.textContent = '0.0秒';
+
+        let pool = dan === 0 ? cardsAll : cardsAll.filter(c => c.dan === dan);
+        pool = shuffle(pool);
+        if (mode === 'ta10') pool = pool.slice(0, Math.min(10, pool.length));
+        if (mode === 'ta20') pool = pool.slice(0, Math.min(20, pool.length));
+        queue = pool;
+
+        if (mode !== 'normal') startClock();
+        next();
+      }
+
+      function finish() {
+        stopClock();
+        const totalSec = mode !== 'normal'
+          ? ((Date.now() - startTime) / 1000).toFixed(1)
+          : (logs.reduce((s, x) => s + x.ms, 0) / 1000).toFixed(1);
+        const avgSec = logs.length
+          ? (logs.reduce((s, x) => s + x.ms, 0) / logs.length / 1000).toFixed(2)
+          : '0.00';
+        const worst = logs.slice().sort((a, b) => b.ms - a.ms).slice(0, 3);
+
+        frontActions.style.display = 'none';
+        backActions.style.display = 'none';
+        qText.textContent = 'しゅうりょう';
+        aText.textContent = '';
+        card.classList.remove('show-ans');
+        statusEl.textContent = '完了';
+
+        logBox.innerHTML =
+          '<div><strong>合計:</strong> ' + totalSec + '秒 / <strong>平均:</strong> ' + avgSec + '秒</div>' +
+          '<div style="margin-top:8px;"><strong>遅かった問題:</strong></div>' +
+          '<ol>' + worst.map(w => '<li>' + w.a + ' × ' + w.b + ' (' + (w.ms / 1000).toFixed(2) + '秒)</li>').join('') + '</ol>' +
+          '<button type="button" id="againBtn">もういちど</button>';
+        logBox.classList.add('show');
+        document.getElementById('againBtn').onclick = start;
+      }
+
+      function next() {
+        shown = false;
+        card.classList.remove('show-ans');
+        frontActions.style.display = 'grid';
+        backActions.style.display = 'none';
+
+        if (!queue.length) {
+          current = null;
+          remEl.textContent = 'のこり: 0';
+          finish();
+          return;
+        }
+        current = queue.shift();
+        remEl.textContent = 'のこり: ' + (queue.length + 1);
+        statusEl.textContent = '出題中';
+        qText.textContent = current.a + ' × ' + current.b;
+        aText.textContent = '= ' + current.ans;
+        qStart = Date.now();
+      }
+
+      function reveal() {
+        if (!current || shown) return;
+        shown = true;
+        card.classList.add('show-ans');
+        frontActions.style.display = 'none';
+        backActions.style.display = 'grid';
+      }
+
+      function record(retried) {
+        if (!current) return;
+        logs.push({ a: current.a, b: current.b, ms: Date.now() - qStart, retried });
+        if (retried) {
+          const pos = Math.min(queue.length, 2);
+          queue.splice(pos, 0, current);
+        }
+        next();
+      }
+
+      document.querySelectorAll('#modeBar button').forEach(btn => {
+        btn.onclick = function () {
+          mode = btn.dataset.mode;
+          document.querySelectorAll('#modeBar button').forEach(b => b.classList.toggle('active', b === btn));
+          start();
+        };
+      });
+
+      card.onclick = reveal;
+      document.getElementById('showBtn').onclick = reveal;
+      document.getElementById('okBtn').onclick = function () { record(false); };
+      document.getElementById('retryBtn').onclick = function () { record(true); };
+
+      buildDanBar();
+      start();
+    })();
+  </script>
+</body>
+</html>
